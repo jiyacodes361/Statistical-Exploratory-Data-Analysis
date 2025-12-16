@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Statistical EDA Viva Deep Dive</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <style>
+        /* Custom scrollbar for better aesthetics */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8; 
+        }
+        
+        /* Chart container styling to ensure responsiveness and prevent overflow */
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+            max-height: 400px;
+        }
+        
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 350px;
+            }
+        }
+
+        .card-hover:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+        
+        .tab-active {
+            border-bottom: 2px solid #0d9488; /* teal-600 */
+            color: #0f766e; /* teal-700 */
+            font-weight: 600;
+        }
+        
+        /* Ensure formula rendering is legible in the modal */
+        .formula {
+            display: block;
+            margin-top: 10px;
+            margin-bottom: 10px;
+            padding: 8px;
+            background: #f0fdfa; /* light teal */
+            border: 1px solid #ccfbf1;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 1.1em;
+            overflow-x: auto;
+        }
+    </style>
+    <!-- Chosen Palette: Warm Neutrals & Subtle Teal (Stone 50/100, Teal 600/700) -->
+</head>
+<body class="bg-gray-50 text-gray-800 font-sans min-h-screen">
+
+    <!-- Header and Navigation -->
+    <header class="sticky top-0 bg-white shadow-lg z-10">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+            <h1 class="text-3xl font-extrabold text-teal-700 tracking-tight">Statistical EDA Viva Deep Dive</h1>
+            <p class="text-sm text-gray-500">Mastering the 'Why' and the 'What If' for Expert Examination</p>
+        </div>
+        
+        <!-- Tab Navigation -->
+        <nav class="border-b border-gray-200">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div id="navigation-tabs" class="flex flex-wrap -mb-px">
+                    <button data-category="CORE CONCEPTS" class="tab-button py-2 px-4 inline-flex items-center text-sm transition duration-150 ease-in-out tab-active">CORE CONCEPTS</button>
+                    <button data-category="DATA DIAGNOSTICS" class="tab-button py-2 px-4 inline-flex items-center text-sm transition duration-150 ease-in-out border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300">DATA DIAGNOSTICS</button>
+                    <button data-category="ADVANCED MULTIVARIATE" class="tab-button py-2 px-4 inline-flex items-center text-sm transition duration-150 ease-in-out border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300">ADVANCED MULTIVARIATE</button>
+                    <button data-category="MODEL DIAGNOSTICS" class="tab-button py-2 px-4 inline-flex items-center text-sm transition duration-150 ease-in-out border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300">MODEL DIAGNOSTICS</button>
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <p class="text-sm text-gray-600 mb-6 border-l-4 border-teal-500 pl-3 bg-white p-3 rounded-lg shadow-sm">
+            <span class="font-semibold text-teal-700">Purpose:</span> Explore concepts below. Click a card to reveal the deep-dive Q&A. Use the tabs above to switch between complexity levels. This structure prioritizes non-linear, deep-level concept reinforcement, crucial for a long viva.
+        </p>
+
+        <!-- Concept Cards Grid -->
+        <div id="concept-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <!-- Cards will be populated here by JavaScript -->
+        </div>
+
+        <!-- Dynamic Modal for Deep Dive Q&A -->
+        <div id="modal" class="fixed inset-0 bg-gray-900 bg-opacity-75 z-50 hidden items-center justify-center p-4" onclick="hideModal()">
+            <div class="bg-white rounded-xl shadow-2xl p-6 md:p-8 w-full max-w-4xl max-h-[90vh] overflow-y-auto transform transition-all duration-300 scale-95" onclick="event.stopPropagation()">
+                <div class="flex justify-between items-start mb-4 border-b pb-2">
+                    <h2 id="modal-title" class="text-2xl font-bold text-teal-700"></h2>
+                    <button onclick="hideModal()" class="text-gray-400 hover:text-gray-600 transition">
+                        <span class="text-3xl leading-none">&times;</span>
+                    </button>
+                </div>
+                
+                <div class="grid md:grid-cols-2 gap-6">
+                    <!-- Left Column: Context and Chart -->
+                    <div class="flex flex-col space-y-4">
+                        <p id="modal-text" class="text-gray-700 leading-relaxed"></p>
+                        <div id="chart-section" class="pt-4 border-t mt-4 flex flex-col items-center">
+                            <div class="chart-container shadow-inner bg-gray-50 rounded-lg p-2">
+                                <canvas id="concept-chart"></canvas>
+                            </div>
+                            <button id="chart-toggle" onclick="toggleChartData()" class="mt-4 bg-teal-500 hover:bg-teal-600 text-white font-semibold py-2 px-4 rounded-lg transition duration-150 ease-in-out shadow-md hidden">
+                                Toggle Data Example
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Right Column: Deep Dive Q&A -->
+                    <div class="bg-teal-50 p-5 rounded-xl border border-teal-100">
+                        <h3 class="text-xl font-semibold text-teal-700 mb-3">The Deep Dive Challenge (Viva Prep)</h3>
+                        
+                        <div class="mb-4">
+                            <p class="text-lg font-medium text-gray-800 mb-2">
+                                <span class="text-teal-600 mr-2">&#9679;</span> Examiner's Question:
+                            </p>
+                            <p id="modal-q" class="italic text-gray-900 border-l-4 border-yellow-500 pl-3 py-1 bg-yellow-50 rounded-r-md"></p>
+                        </div>
+
+                        <div>
+                            <p class="text-lg font-medium text-gray-800 mb-2 flex items-center cursor-pointer" onclick="document.getElementById('modal-a').classList.toggle('hidden')">
+                                <span class="text-teal-600 mr-2">&#9679;</span> Your Pro Answer (Click to Reveal):
+                                <span class="ml-2 text-sm text-teal-600">(&#9662;)</span>
+                            </p>
+                            <p id="modal-a" class="hidden text-gray-700 bg-teal-100 p-3 rounded-md border border-teal-200 transition-all duration-300 leading-relaxed"></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        let myChart = null;
+        let currentConcept = null;
+
+        const concepts = {
+            'pop_sample': {
+                title: "Population vs. Sample (The Inference Base)",
+                category: "CORE CONCEPTS",
+                text: "The **Population** is the entire group of interest (parameter is denoted by $\\mu$ or $\\sigma$). The **Sample** is a representative subset used to make inferences about the population (statistic is denoted by $\\bar{x}$ or $s$).",
+                q: "Why do we calculate the sample standard deviation ($s$) using $N-1$ (Degrees of Freedom) instead of $N$?",
+                a: "Using $N-1$ corrects for the bias introduced because the sample variance is calculated using the sample mean ($\\bar{x}$) instead of the true population mean ($\\mu$). This ensures the sample standard deviation is an **unbiased estimator** of the population standard deviation, making it more accurate for inference. <br><br> **Real-Life Connection:** This is the difference between conducting a **Census** (Population) and conducting a **Voter Poll** (Sample). A poll uses the $N-1$ adjustment to better estimate the true sentiment of the entire country.",
+                chartType: "none"
+            },
+            'mean_median': {
+                title: "Mean vs. Median (The Robustness Test)",
+                category: "CORE CONCEPTS",
+                text: "The Mean is the arithmetic average, highly sensitive to outliers. The Median is the 50th percentile (middle value), which is a positional measure and is highly **Robust** against outliers.",
+                q: "If your income data is positively skewed, why must you report the Median over the Mean, and what statistical property does the Median maintain?",
+                a: "The Mean gets pulled towards the high values in the long tail (outliers), giving a misleadingly high 'average'. The Median maintains its **positional stability** (robustness), providing a truer estimate of the 'typical' value for skewed distributions. <br><br> **Example:** In a company of 10 employees, if 9 earn $50,000 and the CEO earns $1,000,000. The **Median** salary is $50,000, which is representative. The **Mean** salary is $\\approx$ $145,000$, which is misleadingly high.",
+                chartType: "none"
+            },
+            'sd_variance': {
+                title: "SD vs. Variance (The Unit Problem)",
+                category: "CORE CONCEPTS",
+                text: "Variance measures the average squared deviation from the mean, used for mathematical calculations. Standard Deviation (SD) is the square root of variance.",
+                q: "Explain why Variance is not used for real-world interpretation, focusing on the unit of measurement. Provide the formula for sample variance.",
+                a: "Variance's unit is squared (e.g., 'Rupees²'). This has no practical meaning. SD is preferred for interpretation because the square root operation brings the unit back to the original unit of the data (e.g., 'Rupees'), making it directly interpretable as the average deviation. <br><br> **Formula (Sample Variance):** <div class='formula'>$$s^2 = \\frac{\\sum_{i=1}^{N} (x_i - \\bar{x})^2}{N-1}$$</div>",
+                chartType: "none"
+            },
+            'degrees_of_freedom': {
+                title: "Degrees of Freedom ($\text{df}$) - The Constraint",
+                category: "CORE CONCEPTS",
+                text: "Degrees of Freedom ($\text{df}$) is the number of independent pieces of information used to estimate another parameter. It is the sample size minus the number of parameters estimated from the data.",
+                q: "In a sample of $N=10$, if the mean is fixed at $\\bar{x}=50$, how many values can vary freely, and what is the statistical implication of losing $\text{df}$?",
+                a: "If the mean is fixed, $N-1=9$ values can vary freely. The tenth value is then mathematically constrained (determined) to maintain the mean of 50. Losing $\text{df}$ leads to a **less precise estimate** of the population variance, which is why small samples require $t$-distributions with heavier tails than the normal distribution. <br><br> **Analogy:** Imagine having a total budget (the Mean) you must meet. If you decide on $N-1$ purchases, the cost of the last item is *not* a free choice; it's fixed by the budget constraint.",
+                chartType: "none"
+            },
+            'covariance': {
+                title: "Covariance (The Directional Relationship)",
+                category: "CORE CONCEPTS",
+                text: "Covariance measures the joint variability of two variables, indicating the **direction** of the linear relationship (Positive, Negative, or Zero). It is the raw, unscaled version of correlation.",
+                q: "Why is Covariance mathematically limited for comparing the strength of relationships between different pairs of variables? State the formula.",
+                a: "Covariance is dependent on the **unit and scale** of the variables. For example, the covariance between 'Height (cm) and Weight (kg)' cannot be directly compared to the covariance between 'Temperature ($\text{C}$) and Humidity (%)'. To compare the *strength* of the relationship, we must standardize it, which gives us the unitless **Correlation Coefficient**.<br><br> **Formula:** <div class='formula'>$$\\text{Cov}(X, Y) = \\frac{\\sum_{i=1}^{N} (x_i - \\bar{x})(y_i - \\bar{y})}{N-1}$$</div> **Real-Life Connection:** A positive covariance (e.g., Hours Studied and Exam Score) means when one is above its mean, the other is likely above its mean.",
+                chartType: "none"
+            },
+            'hypothesis_steps': {
+                title: "Hypothesis Testing (The 5-Step Protocol)",
+                category: "DATA DIAGNOSTICS",
+                text: "The structured approach to statistical inference: 1. State $H_0$ and $H_a$. 2. Select significance level ($\\alpha$). 3. Select the Test Statistic. 4. Determine the Critical Region/p-value. 5. Make a Decision. This process forms the backbone of all statistical claims.",
+                q: "When stating the hypotheses, why is the Null Hypothesis ($H_0$) always stated as an equality (e.g., $\\mu=0$) and never the Alternative ($H_a$)?",
+                a: "The **Null Hypothesis** is the hypothesis of 'no effect' or 'status quo.' Statistical testing requires a specific, single value to calculate the test statistic and the $p$-value. Since $H_0$ states an equality, it provides the required specific assumption (the 'point' hypothesis) from which all calculations are made. <br><br> **Real-Life Analogy (Drug Trial):** $H_0$: 'The New Drug has no effect (Mean recovery time is the same as the Old Drug).' $H_a$: 'The New Drug is better.' We must assume $H_0$ is true (equal effect) to calculate the probability of observing our test results.",
+                chartType: "none"
+            },
+            'skewness': {
+                title: "Skewness & Normality (The Transformation Need)",
+                category: "DATA DIAGNOSTICS",
+                text: "Skewness measures the asymmetry of the data distribution. Significant skewness violates the Normality assumption required by parametric tests (like t-test, linear regression).",
+                q: "Your data has a high positive skew. What is the two-part action plan for a regression model, and which transformation is common?",
+                a: "1. **Action:** Apply a mathematical transformation (like **Log** or **Box-Cox**) to pull the tail in and normalize the data. 2. **Alternative:** If transformation fails, switch to a **Non-Parametric Test** (e.g., Mann-Whitney U or Kruskal-Wallis). Log transformation ($y' = \\ln(y)$) is common for highly skewed positive data. <br><br> **Example:** Housing prices are often positively skewed (a few mega-mansions pull the tail). Transforming the price variable using $\\ln(\text{Price})$ usually makes the distribution closer to normal, satisfying model assumptions.",
+                chartType: "bar",
+                chartData: {
+                    labels: ['0-10', '10-20', '20-30', '30-40', '40-50', '50-60', '60+'],
+                    positive: [100, 80, 50, 20, 10, 5, 2],
+                    normal: [5, 10, 20, 30, 20, 10, 5]
+                }
+            },
+            'kurtosis': {
+                title: "Kurtosis (The Tail Risk)",
+                category: "DATA DIAGNOSTICS",
+                text: "Kurtosis measures the 'tailedness' of the distribution. **Leptokurtic** (high Kurtosis) indicates heavier tails and a higher probability of extreme outliers than a normal distribution.",
+                q: "In financial data, why is a high Kurtosis (Leptokurtic) distribution a major concern for risk modeling? State the formula for Excess Kurtosis.",
+                a: "High Kurtosis means the model **underestimates the true probability of extreme events** (large losses or gains). If risk is modeled assuming Normality, the calculated confidence intervals (like Value at Risk) will be too narrow, creating a false sense of security against 'Black Swan' events. <br><br> **Formula (Excess Kurtosis):** <div class='formula'>$$K = \\frac{\\sum_{i=1}^{N} (x_i - \\bar{x})^4}{N s^4} - 3$$</div> (Excess Kurtosis is 0 for a normal distribution.)",
+                chartType: "none"
+            },
+            'assumptions': {
+                title: "The Assumption Triad (Pillars of OLS)",
+                category: "DATA DIAGNOSTICS",
+                text: "The core OLS (Ordinary Least Squares) assumptions: 1. Linearity, 2. Independent Errors (No Autocorrelation), 3. Homoscedasticity, and 4. Normally Distributed Errors.",
+                q: "If the assumption of **Independent Errors** is violated (Autocorrelation), explain the real-life analogy of the problem and its impact on inference.",
+                a: "If errors are autocorrelated, it means the error in predicting one observation affects the error in the next (e.g., Time Series data). **Analogy:** If you under-predict a stock's price today, you are likely to under-predict it tomorrow. This leads to **biased Standard Errors**. Consequently, your $p$-values are incorrect, and you cannot trust the statistical significance tests, even if your coefficient estimates are still technically unbiased. <br><br> **Detection:** The **Durbin-Watson test** statistic near 0 or 4 indicates severe positive or negative autocorrelation.",
+                chartType: "none"
+            },
+            'outlier_imputation': {
+                title: "Outlier and Imputation Traps",
+                category: "DATA DIAGNOSTICS",
+                text: "Outlier handling must be deliberate (deletion vs. Winsorizing). Mean imputation for missing data is fast but introduces significant bias.",
+                q: "You used Mean Imputation. Explain the cascading effect this has on your Standard Error and p-values.",
+                a: "Mean Imputation artificially adds data points at the center, **reducing the overall Variance** of the variable. Reduced Variance leads to a smaller **Standard Error** (SE), which, in turn, yields **smaller p-values**. This makes results appear more statistically significant than they truly are (inflated confidence). <br><br> **Example:** If $20\\%$ of your data for 'Customer Age' is missing, filling it all with the mean age of 45 drastically reduces the true spread (variance) of the ages, making it harder to detect true effects of age in the model.",
+                chartType: "none"
+            },
+            'pca': {
+                title: "Principal Component Analysis (PCA) - Scaling",
+                category: "ADVANCED MULTIVARIATE",
+                text: "PCA is a dimensionality reduction technique. It transforms correlated variables into a smaller set of uncorrelated variables (Principal Components), retaining maximum variance.",
+                q: "Why is **Standardization (scaling)** an absolutely critical prerequisite before applying PCA? What happens if you skip it?",
+                a: "PCA works by maximizing variance. If you skip scaling, variables with larger numerical scales (e.g., income in millions) will dominate the first Principal Component, regardless of their actual predictive power. Standardization ensures all variables contribute equally to the variance calculation, preventing arbitrary influence. <br><br> **Formula Basis:** PCA relies on the **Covariance Matrix** of the scaled data (which is equivalent to the **Correlation Matrix**). If unscaled, the large scale of one variable completely dictates the eigenvectors.",
+                chartType: "none"
+            },
+            'chisquare': {
+                title: "Chi-Square Test ($\\chi^2$) of Independence",
+                category: "ADVANCED MULTIVARIATE",
+                text: "The Chi-Square test determines if there is a statistically significant association between two categorical variables. It compares observed frequencies with expected frequencies (under the assumption of independence).",
+                q: "What is the crucial assumption regarding expected cell counts for the $\\chi^2$ test to be valid, and what is the typical threshold for violation? State the $\\chi^2$ test statistic formula.",
+                a: "The test assumes that the **expected frequency** in each cell of the contingency table is sufficiently large. Typically, **no more than 20% of the cells** should have an expected count **less than 5**. Violation requires combining categories or switching to Fisher's Exact Test. <br><br> **Formula:** <div class='formula'>$$\\chi^2 = \\sum \\frac{(O_i - E_i)^2}{E_i}$$</div> Where $O$ is Observed Frequency and $E$ is Expected Frequency.",
+                chartType: "none"
+            },
+            'causal_inference': {
+                title: "Causation vs. Correlation (The Ice Cream Trap)",
+                category: "ADVANCED MULTIVARIATE",
+                text: "Correlation measures the strength of a relationship. Causation states that one variable directly influences another. Correlation is often misinterpreted as causation due to hidden (lurking) or confounding variables.",
+                q: "Ice cream sales and drowning deaths both spike in the summer. Use the concept of a 'lurking variable' to explain why this correlation is NOT causation.",
+                a: "**Analogy:** Ice cream does not cause drowning. The **Lurking Variable is 'Temperature'**. When the weather is hot (temperature rises), more people buy ice cream (Correlation 1) AND more people go swimming, leading to increased drowning incidents (Correlation 2). If temperature is controlled, the correlation between ice cream sales and drowning disappears. The examiner wants you to show that correlation is not enough. <br><br> **The Takeaway:** Correlation only indicates a *pattern* of association, not the underlying *mechanism*.",
+                chartType: "none"
+            },
+            'heteroscedasticity': {
+                title: "Homoscedasticity (Residual Variance)",
+                category: "MODEL DIAGNOSTICS",
+                text: "Homoscedasticity (equal variance) is the assumption that the variance of the errors (residuals) is constant across all predicted values. Violation is called Heteroscedasticity.",
+                q: "If your residual plot shows a **funnel shape** (Heteroscedasticity), what practical consequence does this have on your regression coefficients and Standard Errors?",
+                a: "The coefficient estimates remain unbiased, but the **Standard Errors are biased** (usually underestimated). This invalidates the confidence intervals and $p$-values. You risk concluding a variable is statistically significant when it is not. The solution is often a Log transformation of the dependent variable or using Robust Standard Errors. <br><br> **Real-Life Analogy (Prediction):** Predicting the annual spending of low-income families is easy (small variance/residuals). Predicting the spending of billionaires is highly variable (large variance/residuals), creating the funnel shape in the residual plot.",
+                chartType: "scatter",
+                chartData: {
+                    homo: [
+                        {x: 1, y: 1}, {x: 2, y: 2}, {x: 3, y: 3}, {x: 4, y: 4}, {x: 5, y: 5},
+                        {x: 6, y: 6}, {x: 7, y: 7}, {x: 8, y: 8}, {x: 9, y: 9}, {x: 10, y: 10}
+                    ],
+                    hetero: [
+                        {x: 1, y: 0.2}, {x: 2, y: 0.5}, {x: 3, y: 1}, {x: 4, y: 1.5}, {x: 5, y: 2.5},
+                        {x: 6, y: 3.5}, {x: 7, y: 5}, {x: 8, y: 7}, {x: 9, y: 9}, {x: 10, y: 12}
+                    ]
+                }
+            },
+            'multicollinearity': {
+                title: "Multicollinearity (The VIF Problem)",
+                category: "MODEL DIAGNOSTICS",
+                text: "Multicollinearity occurs when two or more predictor variables in a multiple regression model are highly correlated with each other. This violates the assumption of independent predictors.",
+                q: "What is the primary indicator of severe multicollinearity (the VIF metric), and what impact does it have on your model's coefficient stability? State the VIF formula.",
+                a: "The **Variance Inflation Factor (VIF)**. A VIF value above 5 or 10 indicates a problem. High VIF makes the coefficient estimates **unstable** and highly sensitive to small changes in the data. The sign (+/-) of a coefficient can flip, making interpretation unreliable, even if the overall model fit (R-squared) remains good. <br><br> **Formula:** <div class='formula'>$$\\text{VIF}_j = \\frac{1}{1 - R_j^2}$$</div> Where $R_j^2$ is the $R^2$ value from a regression of $X_j$ on all other predictors.",
+                chartType: "none"
+            },
+            'clt': {
+                title: "Central Limit Theorem (The Saviour)",
+                category: "MODEL DIAGNOSTICS",
+                text: "The CLT states that, regardless of the population's original distribution, the distribution of the sample means will tend toward a Normal distribution as the sample size ($N$) increases.",
+                q: "A large sample size ($N>30$) often allows you to use parametric tests even if the population data is slightly non-normal. Explain why this is justifiable using the CLT.",
+                a: "Parametric tests (like $t$-tests) fundamentally rely on the **sampling distribution of the mean** being normal. The CLT guarantees that this sampling distribution will be approximately normal when $N$ is large enough, overriding the need for the individual population data to be perfectly normal. This is the justification for the **robustness of the $t$-test** on large samples. <br><br> **Practical Example:** If you take 100 samples of size 30 from a uniformly distributed population, the means of those 100 samples will form a bell-shaped (Normal) curve.",
+                chartType: "bar",
+                chartData: {
+                    labels: ['N=5', 'N=10', 'N=30', 'N=100'],
+                    clt_normality: [20, 40, 70, 95]
+                }
+            },
+            'type_errors': {
+                title: "Type I vs. Type II Errors (The Justice System Analogy)",
+                category: "MODEL DIAGNOSTICS",
+                text: "Type I Error (False Positive, $\\alpha$): Rejecting a true Null Hypothesis. Type II Error (False Negative, $\\beta$): Failing to reject a false Null Hypothesis. Power $= 1 - \\beta$.",
+                q: "Explain the difference between Type I and Type II errors using the Justice System, where the Null Hypothesis ($H_0$) is: 'The person is innocent.'",
+                a: "**$H_0$: 'The person is innocent.'**<br><br>**Type I Error ($\\alpha$ - False Positive):** Rejecting $H_0$ when it is true. (Convicting an innocent person). This is often called the **Producer's Risk** in manufacturing.<br><br>**Type II Error ($\\beta$ - False Negative):** Failing to reject $H_0$ when it is false. (Letting a guilty person go free). This is often called the **Consumer's Risk**.<br><br>**Trade-off:** Decreasing the risk of a Type I error (e.g., setting $\\alpha=0.01$ instead of $0.05$) usually increases the risk of a Type II error, and vice-versa.",
+                chartType: "none"
+            }
+        };
+
+        const categories = ["CORE CONCEPTS", "DATA DIAGNOSTICS", "ADVANCED MULTIVARIATE", "MODEL DIAGNOSTICS"];
+
+        document.addEventListener('DOMContentLoaded', () => {
+            setupNavigation();
+            loadCategory('CORE CONCEPTS');
+        });
+
+        function setupNavigation() {
+            const tabs = document.querySelectorAll('.tab-button');
+            tabs.forEach(tab => {
+                tab.addEventListener('click', () => {
+                    tabs.forEach(t => t.classList.remove('tab-active', 'text-teal-700'));
+                    tab.classList.add('tab-active', 'text-teal-700');
+                    loadCategory(tab.dataset.category);
+                });
+            });
+        }
+
+        function loadCategory(category) {
+            const grid = document.getElementById('concept-grid');
+            grid.innerHTML = '';
+            
+            Object.keys(concepts).forEach(key => {
+                const concept = concepts[key];
+                if (concept.category === category) {
+                    const card = document.createElement('div');
+                    card.className = 'bg-white rounded-xl shadow-md p-6 border-l-4 border-teal-500 cursor-pointer transition duration-300 card-hover';
+                    card.innerHTML = `
+                        <h3 class="text-xl font-semibold text-gray-900 mb-2">${concept.title}</h3>
+                        <p class="text-gray-600 mb-3 line-clamp-2">${concept.text}</p>
+                        <p class="text-sm font-medium text-teal-600">Click for Deep Dive Q&A</p>
+                    `;
+                    card.setAttribute('data-key', key);
+                    card.onclick = () => showModal(key);
+                    grid.appendChild(card);
+                }
+            });
+        }
+
+        function showModal(key) {
+            currentConcept = concepts[key];
+            document.getElementById('modal-title').textContent = currentConcept.title;
+            document.getElementById('modal-text').textContent = currentConcept.text;
+            document.getElementById('modal-q').textContent = currentConcept.q;
+            document.getElementById('modal-a').innerHTML = currentConcept.a; // Use innerHTML for potential br tags and formula divs
+            document.getElementById('modal-a').classList.add('hidden'); // Hide answer initially
+            document.getElementById('modal').classList.remove('hidden');
+            document.getElementById('modal').classList.add('flex');
+            
+            // Handle Chart Display
+            const chartSection = document.getElementById('chart-section');
+            const chartToggle = document.getElementById('chart-toggle');
+            if (currentConcept.chartType !== "none") {
+                chartSection.style.display = 'flex';
+                chartToggle.style.display = 'block';
+                // Initialize the chart
+                initializeChart(currentConcept.chartType, key);
+            } else {
+                chartSection.style.display = 'none';
+                chartToggle.style.display = 'none';
+            }
+        }
+
+        function hideModal() {
+            document.getElementById('modal').classList.add('hidden');
+            document.getElementById('modal').classList.remove('flex');
+            if (myChart) {
+                myChart.destroy();
+                myChart = null;
+            }
+        }
+
+        function initializeChart(type, key) {
+            if (myChart) {
+                myChart.destroy();
+            }
+            const ctx = document.getElementById('concept-chart').getContext('2d');
+            const data = currentConcept.chartData;
+
+            let chartConfig = {};
+
+            if (type === 'bar' && (key === 'skewness' || key === 'clt')) {
+                // Skewness and CLT Visualization (Bar/Line for concept clarity)
+                const isSkew = key === 'skewness';
+                const dataset = isSkew ? data.positive : data.clt_normality;
+                const labelText = isSkew ? 'Positively Skewed Data' : 'Normality % achieved';
+                const backgroundColor = isSkew ? 'rgba(251, 191, 36, 0.7)' : 'rgba(13, 148, 136, 0.7)';
+                const borderColor = isSkew ? 'rgba(251, 191, 36, 1)' : 'rgba(13, 148, 136, 1)';
+
+                chartConfig = {
+                    type: 'bar',
+                    data: {
+                        labels: data.labels,
+                        datasets: [{
+                            label: labelText,
+                            data: dataset,
+                            backgroundColor: backgroundColor,
+                            borderColor: borderColor,
+                            borderWidth: 1
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: true, position: 'top' },
+                            title: { display: true, text: isSkew ? 'Distribution Shape Example (Skewed)' : 'CLT Effect: Sample Size vs. Normality' }
+                        },
+                        scales: {
+                            y: {
+                                beginAtZero: true
+                            }
+                        }
+                    }
+                };
+            } else if (type === 'scatter' && key === 'heteroscedasticity') {
+                // Heteroscedasticity Visualization (Simulated Residuals)
+                chartConfig = {
+                    type: 'scatter',
+                    data: {
+                        datasets: [{
+                            label: 'Simulated Residuals (Scatter)',
+                            data: data.hetero.map((d, i) => ({ x: d.x * 10, y: (Math.random() - 0.5) * d.y * 3 })),
+                            backgroundColor: 'rgba(239, 68, 68, 0.6)', // Red for error
+                            pointRadius: 5
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false },
+                            title: { display: true, text: 'Heteroscedasticity (Funnel Shape) Example' }
+                        },
+                        scales: {
+                            x: {
+                                title: { display: true, text: 'Predicted Value ($\\hat{Y}$)' },
+                                min: 0,
+                                max: 100
+                            },
+                            y: {
+                                title: { display: true, text: 'Residuals ($Y - \\hat{Y}$)' }
+                            }
+                        }
+                    }
+                };
+            }
+            
+            myChart = new Chart(ctx, chartConfig);
+        }
+
+        function toggleChartData() {
+            if (!myChart || !currentConcept.chartData) return;
+            const data = currentConcept.chartData;
+            
+            if (currentConcept.title.includes('Skewness')) {
+                const isPositive = myChart.data.datasets[0].label.includes('Positively');
+                const newData = isPositive ? data.normal : data.positive;
+                const newLabel = isPositive ? 'Symmetrical/Normal Data' : 'Positively Skewed Data';
+                
+                myChart.data.datasets[0].data = newData;
+                myChart.data.datasets[0].label = newLabel;
+                myChart.options.plugins.title.text = newLabel + ' Example';
+            } else if (currentConcept.title.includes('Homoscedasticity')) {
+                const isHetero = myChart.data.datasets[0].label.includes('Heteroscedasticity');
+                const newData = isHetero ? data.homo.map(d => ({ x: d.x * 10, y: (Math.random() - 0.5) * 10 })) : data.hetero.map((d, i) => ({ x: d.x * 10, y: (Math.random() - 0.5) * d.y * 3 }));
+                const newLabel = isHetero ? 'Simulated Residuals (Homoscedastic)' : 'Simulated Residuals (Heteroscedasticity)';
+                
+                myChart.data.datasets[0].data = newData;
+                myChart.data.datasets[0].label = newLabel;
+                myChart.options.plugins.title.text = isHetero ? 'Homoscedasticity (Equal Variance) Example' : 'Heteroscedasticity (Funnel Shape) Example';
+
+                // Change color for better visual distinction
+                myChart.data.datasets[0].backgroundColor = isHetero ? 'rgba(13, 148, 136, 0.6)' : 'rgba(239, 68, 68, 0.6)';
+            } else if (currentConcept.title.includes('CLT')) {
+                // Simplified toggle for CLT: small N vs. large N
+                const isSmallN = myChart.data.datasets[0].data[0] < 50; // Simple check
+                const newData = isSmallN ? [95, 95, 95, 95] : [20, 40, 70, 95];
+                const newLabel = isSmallN ? 'CLT Effect: Large N guarantees Normality' : 'CLT Effect: Sample Size vs. Normality';
+                
+                myChart.data.datasets[0].data = newData;
+                myChart.data.datasets[0].label = newLabel;
+                myChart.options.plugins.title.text = newLabel;
+                myChart.data.labels = isSmallN ? ['N=30+', 'N=100', 'N=500', 'N=1000'] : ['N=5', 'N=10', 'N=30', 'N=100'];
+            }
+            
+            myChart.update();
+        }
+
+    </script>
+</body>
+</html>
